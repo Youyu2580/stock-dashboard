@@ -38,7 +38,7 @@ jobs:
               print("already fresh, skip")
               raise SystemExit(0)
           req = urllib.request.Request(
-              "https://api.github.com/repos/%s/actions/workflows/update.yml/dispatches" % repo,
+              "https://api.github.com/repos/%s/actions/workflows/daily.yml/dispatches" % repo,
               data=json.dumps({"ref": "main"}).encode(),
               method="POST",
               headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
