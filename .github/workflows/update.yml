@@ -2,8 +2,8 @@ name: update-data
 
 on:
   schedule:
-    # UTC 07:35 = 北京时间 15:35，周一到周五
-    - cron: '35 7 * * 1-5'
+    # 北京时间 15:05–22:35 每 30 分钟一趟（UTC 07:05–14:35）：GitHub 定时任务会延迟甚至整轮丢跑，多放触发点，任一趟成功即发布。
+    - cron: "5,35 7-14 * * 1-5"
   workflow_dispatch:
 
 permissions:
