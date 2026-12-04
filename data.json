@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04 04:52",
+ "updated": "2026-12-04 15:02",
  "divAsof": "2026-12-04",
  "schema": "dy=最近完整财年(中期+末期)每股分红/现价（来自 dividends_fy.json 快照）；dyTTM=近12个月已实施除权合计/现价，仅供参考；buy55=每股年度分红/5.5%（第一笔买点，保留）；gap55=现价相对买点的距离（负=已跌破买点）；chg=当日涨跌（现价/上一交易日收盘）；vr=量比（当日量/前5日均量）；divTrend/divFlag 同 stock-dive",
  "stocks": [
@@ -1853,8 +1853,8 @@
    "price": 1.352,
    "chg": -0.15,
    "vr": 0.45,
-   "dy": 4.51,
-   "dyTTM": 4.51,
+   "dy": 4.88,
+   "dyTTM": 4.88,
    "divTrend": null,
    "divFlag": false,
    "payout": null,
@@ -1899,8 +1899,8 @@
    "price": 1.057,
    "chg": 0.19,
    "vr": 0.49,
-   "dy": 4.92,
-   "dyTTM": 4.92,
+   "dy": 4.64,
+   "dyTTM": 4.64,
    "divTrend": null,
    "divFlag": false,
    "payout": null,
