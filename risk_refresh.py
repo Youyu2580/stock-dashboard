@@ -204,6 +204,24 @@ def _ar(r):
     return (_f(r, 'NOTE_ACCOUNTS_RECE') or 0) + (_f(r, 'FINANCE_RECE') or 0)
 
 
+def _goodwill_block(rows):
+    if not rows:
+        return None
+    x = rows[0]
+    gw = _f(x, 'GOODWILL')
+    eq = _f(x, 'TOTAL_EQUITY')
+    if gw is None:
+        return {'ratio': None, 'level': 'na', 'date': str(x.get('REPORT_DATE'))[:10],
+                'yi': 0.0, 'src': 'auto', 'note': '最新报表无商誉项（通常为0）'}
+    ratio = (gw / eq * 100) if eq else None
+    lv = 'warn' if (ratio or 0) >= 5 else 'ok'
+    return {'ratio': round(ratio, 2) if ratio is not None else None,
+            'level': lv, 'date': str(x.get('REPORT_DATE'))[:10],
+            'yi': round(gw / 1e8, 2), 'src': 'auto',
+            'note': ('商誉 %.2f 亿，占净资产 %.2f%%' % (gw / 1e8, ratio))
+                    + ('（≥5% 关注）' if lv == 'warn' else '')}
+
+
 def refresh_fin(code, group, payout):
     """返回 {metrics, reasons[(sev,text)], level}；金融股只给 gray 标记。"""
     if any(k in group for k in FIN_GROUPS):
@@ -342,7 +360,7 @@ def refresh_fin(code, group, payout):
         lv = 'yellow'
     else:
         lv = 'green'
-    return {'metrics': metrics, 'reasons': reasons, 'level': lv}
+    return {'metrics': metrics, 'reasons': reasons, 'level': lv, 'goodwill': _goodwill_block(b)}
 
 
 def build_risk(rec, group, fin_block):
@@ -461,15 +479,6 @@ def main():
         except Exception as e:
             errors.append('%s pledge %s' % (code, type(e).__name__))
         try:
-            gw = refresh_goodwill(code)
-            if gw:
-                rec['goodwill'] = gw
-            else:
-                rec.setdefault('goodwill', {'ratio': None, 'level': 'na', 'src': 'manual',
-                                            'note': '保险/券商口径，未取到（2026-10-31 人工核查）'})
-        except Exception as e:
-            errors.append('%s goodwill %s' % (code, type(e).__name__))
-        try:
             rec['lift'] = refresh_lift(code)
         except Exception as e:
             errors.append('%s lift %s' % (code, type(e).__name__))
@@ -481,8 +490,20 @@ def main():
         try:
             fin = refresh_fin(code, gmap.get(code, ''), pmap.get(code))
             rec['fund'] = fin
+            if fin.get('goodwill'):
+                rec['goodwill'] = fin['goodwill']
         except Exception as e:
             errors.append('%s fin %s' % (code, type(e).__name__))
+        if not (fin and fin.get('goodwill')):
+            try:
+                gw = refresh_goodwill(code)
+                if gw:
+                    rec['goodwill'] = gw
+                else:
+                    rec.setdefault('goodwill', {'ratio': None, 'level': 'na', 'src': 'manual',
+                                                'note': '保险/券商口径，未取到（2026-10-31 人工核查）'})
+            except Exception as e:
+                errors.append('%s goodwill %s' % (code, type(e).__name__))
         rec['risk'] = build_risk(rec, gmap.get(code, ''), fin)
 
         # 汇总：人工字段(base/guar/litig/freeze) + 自动字段(pledge/goodwill/lift)
