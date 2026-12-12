@@ -48,6 +48,9 @@ h1{font-size:18px;font-weight:600}
 .rk-ok{background:rgba(63,185,80,.10);color:var(--green)}
 .rk-warn{background:rgba(210,153,34,.13);color:var(--yellow)}
 .rk-red{background:rgba(248,81,73,.14);color:var(--red)}
+.rk-gray{background:rgba(139,148,158,.13);color:var(--muted)}
+.riskbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 2px;font-size:12px;color:var(--muted)}
+.riskbar b{color:var(--text)}
 .rk-detail{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6;display:none}
 .card.open .rk-detail{display:block}
 .rk-detail .rk-blk{margin-bottom:7px}
@@ -80,6 +83,7 @@ h1{font-size:18px;font-weight:600}
   <button data-f="highdy">高股息</button>
   <button data-f="below250">年线下方</button>
 </div>
+<div id="riskbar" class="riskbar"></div>
 <div id="list"></div>
 <div class="note">
   <b>结论档位（每张卡第一行）：</b>由 排雷 · 年线 · 买点距离 三件事合成，只回答「现在能不能动手」，不预测涨跌。<br>
@@ -101,6 +105,7 @@ h1{font-size:18px;font-weight:600}
   <b>已核实</b> = 代码、名称、现价、股息率经三源交叉核对（东财分红表 + 腾讯行情 + 独立复算）；<b>未核实</b> = 尚未核对，不可据此决策。<br>
   <b>排雷 = 七类实查（点徽章展开全部依据）：</b>①商誉占净资产比 ②未来12月解禁 ③近12月减持公告 ④近12月问询/监管/处罚 ⑤<b>股权质押比例（中登全公司股东合计，每周五更新）</b> ⑥<b>对外担保（近12月公告，区分「对并表子公司」与「对参股/非并表主体」）</b> ⑦<b>诉讼仲裁 + 股份冻结</b>。<br>
   <b>🔴有雷</b>＝已发生实质损害；<b>🟡关注</b>＝需知悉但不构成否决；<b>✅通过</b>＝七类均未发现；<b>⚠️未核</b>＝该票还没有排雷记录（不等于通过）。<br>
+  <b>四色结论（页顶汇总 + 每张卡徽章）</b>＝七类实查 + 财务排雷（资金占用/现金流/存贷/分红/商誉/质押）聚合：<b>红</b>＝要动作（不买/减半），<b>黄</b>＝要核实（不新增/查公告），<b>灰</b>＝不适用（金融/ETF），<b>绿</b>＝无触发（备注保留）。点徽章看全部理由。<br>
   数据来自公开行情接口，仅供跟踪参考，不构成投资建议。
 </div>
 <div class="warn">
@@ -130,12 +135,18 @@ function verifyTag(r) {
 }
 
 // 排雷徽章：七类（商誉/解禁/减持/问询 + 质押/担保/诉讼）实查，点开看依据
-const lvIcon = lv => lv === 'red' ? '🔴' : lv === 'warn' ? '🟡' : lv === 'ok' ? '✅' : '—';
-const lvCls = lv => lv === 'red' ? 'rk-red' : lv === 'warn' ? 'rk-warn' : 'rk-ok';
+const lvIcon = lv => lv === 'red' ? '🔴' : (lv === 'yellow' || lv === 'warn') ? '🟡' : lv === 'gray' ? '⚪' : '✅';
+const lvCls = lv => lv === 'red' ? 'rk-red' : (lv === 'yellow' || lv === 'warn') ? 'rk-warn' : lv === 'gray' ? 'rk-gray' : 'rk-ok';
 
 function riskTag(r) {
   const k = RISK[r.code];
   if (!k) return `<span class="rk rk-warn" title="该标的还没有排雷记录，不等于通过">⚠️ 未核</span>`;
+  if (k.risk) {
+    const rl = k.risk.level;
+    const label = rl === 'red' ? '🔴 有雷' : rl === 'yellow' ? '🟡 要核实' : rl === 'gray' ? '⚪ 不适用' : '✅ 排雷通过';
+    const n = (k.risk.reasons || []).filter(x => x.sev === 'red' || x.sev === 'yellow').length;
+    return `<span class="rk ${lvCls(rl)}" data-toggle="1">${label}${n ? ' · ' + n + '项' : ''}</span>`;
+  }
   const lv = k.level || 'ok';
   const label = lv === 'red' ? '🔴 有雷' : lv === 'warn' ? '🟡 关注' : '✅ 排雷通过';
   const cnt = (k.tags || []).length;
@@ -161,6 +172,12 @@ function riskDetail(r) {
   const row = (t, lv, txt) => txt
     ? `<div class="rk-blk"><span class="rk-lv">${lvIcon(lv)}</span><b>${t}</b>：${txt}</div>` : '';
   let h = '<div class="rk-detail">';
+  if (k.risk) {
+    const rl = k.risk.level;
+    const lb = rl === 'red' ? '有雷' : rl === 'yellow' ? '要核实' : rl === 'gray' ? '不适用' : '通过';
+    h += `<div class="rk-blk"><span class="rk-lv">${lvIcon(rl)}</span><b>排雷结论：${lb}</b>` +
+         (k.risk.reasons || []).map(x => `<div>· ${x.text}</div>`).join('') + '</div>';
+  }
   h += row('股权质押 ⟳', pl.level,
     pl.ratio != null
       ? `占公司总股本 ${pl.ratio}%（${pl.date}，质押市值 ${pl.cap} 亿）` +
@@ -193,8 +210,9 @@ function riskDetail(r) {
 function verdict(r) {
   const k = RISK[r.code] || {};
   const gap = r.gap55;
-  if (k.level === 'red') {
-    const t = (k.tags || []).slice(0, 2).join('、');
+  const rl = k.risk ? k.risk.level : k.level;
+  if (rl === 'red') {
+    const t = (k.risk && k.risk.top && k.risk.top.length) ? k.risk.top[0].slice(0, 40) : (k.tags || []).slice(0, 2).join('、');
     return ['别追', 'v-red', '排雷有雷' + (t ? '：' + t : '，点徽章看依据')];
   }
   if (r.group === 'ETF底仓') return ['底仓', 'v-gray', 'ETF 没有财年分红、算不出买点，只做定投/底仓'];
@@ -259,6 +277,18 @@ function render() {
   }).join('');
 }
 
+function renderRiskBar() {
+  const el = document.getElementById('riskbar');
+  if (!el) return;
+  const p = RISK._portfolio;
+  if (!p || !p.counts) { el.innerHTML = ''; return; }
+  const c = p.counts;
+  let h = `<b>排雷</b><span class="rk rk-red">红 ${c.red || 0}</span><span class="rk rk-warn">黄 ${c.yellow || 0}</span><span class="rk rk-gray">灰 ${c.gray || 0}</span><span class="rk rk-ok">绿 ${c.green || 0}</span>`;
+  if ((p.red || []).length) h += `<span class="rk rk-red" title="${p.red.join('、')}">红：${p.red.join('、')}</span>`;
+  if ((p.yellow || []).length) h += `<span class="rk rk-warn" title="${p.yellow.join('、')}">黄：${p.yellow.slice(0, 6).join('、')}${p.yellow.length > 6 ? '…' : ''}</span>`;
+  el.innerHTML = h;
+}
+
 function load() {
   fetch('data.json?t=' + Date.now()).then(r => r.json()).then(d => {
     DATA = d;
@@ -268,6 +298,7 @@ function load() {
       .catch(() => ({}));
   }).then(rk => {
     RISK = rk || {};
+    renderRiskBar();
     render();
   }).catch(e => {
     document.getElementById('updated').textContent = '加载失败：' + e;
