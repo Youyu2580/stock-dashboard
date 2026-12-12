@@ -169,6 +169,270 @@ def scan_anns(code, known):
     out.sort(key=lambda a: a['date'], reverse=True)
     return {'n': total_new, 'items': out[:8], 'src': 'auto'}
 
+# ---------- ⑨ 财务排雷（资金占用 / 现金流 / 存贷 / 分红 / 应收） ----------
+BCOLS = ('REPORT_DATE,MONETARYFUNDS,SHORT_LOAN,LONG_LOAN,BOND_PAYABLE,SHORT_BOND_PAYABLE,'
+         'OTHER_RECE,PREPAYMENT,ACCOUNTS_RECE,NOTE_ACCOUNTS_RECE,NOTE_RECE,FINANCE_RECE,'
+         'CIP,FIXED_ASSET,TOTAL_ASSETS,TOTAL_EQUITY,GOODWILL')
+ICOLS = 'REPORT_DATE,TOTAL_OPERATE_INCOME,OPERATE_COST,PARENT_NETPROFIT,FE_INTEREST_INCOME'
+CCOLS = 'REPORT_DATE,NETCASH_OPERATE,SALES_SERVICES,CONSTRUCT_LONG_ASSET'
+SEVERE = re.compile('立案|处罚|违规|占用|冻结|拍卖|无法表示|保留意见|会计差错|更正')
+FIN_GROUPS = ('银行', '保险', '证券', '金融')
+
+
+def _f(r, k):
+    if not r:
+        return None
+    v = r.get(k)
+    if v in (None, '', 'None', '-'):
+        return None
+    try:
+        return float(str(v).replace(',', ''))
+    except Exception:
+        return None
+
+
+def _fy(rows, n=6):
+    return [r for r in rows if str(r.get('REPORT_DATE', ''))[5:10] == '12-31'][:n]
+
+
+def _ar(r):
+    if not r:
+        return 0.0
+    a = _f(r, 'ACCOUNTS_RECE')
+    if a is not None:
+        return a + (_f(r, 'NOTE_RECE') or 0) + (_f(r, 'FINANCE_RECE') or 0)
+    return (_f(r, 'NOTE_ACCOUNTS_RECE') or 0) + (_f(r, 'FINANCE_RECE') or 0)
+
+
+def refresh_fin(code, group, payout):
+    """返回 {metrics, reasons[(sev,text)], level}；金融股只给 gray 标记。"""
+    if any(k in group for k in FIN_GROUPS):
+        return {'metrics': {}, 'reasons': [('gray', '金融股：L1 财务指标不适用')], 'level': 'gray'}
+    sc = secucode(code)
+    b = _fy(_rpt('RPT_F10_FINANCE_GBALANCE', '(SECUCODE="%s")' % sc, BCOLS, size=20))
+    inc = _fy(_rpt('RPT_F10_FINANCE_GINCOME', '(SECUCODE="%s")' % sc, ICOLS, size=20))
+    cf = _fy(_rpt('RPT_F10_FINANCE_GCASHFLOW', '(SECUCODE="%s")' % sc, CCOLS, size=20))
+    if not b or not inc or not cf:
+        return {'metrics': {}, 'reasons': [('gray', '财务数据未取到（接口失败）')], 'level': 'gray'}
+    b0 = b[0]
+    b1 = b[1] if len(b) > 1 else None
+    b3 = b[3] if len(b) > 3 else None
+    i0 = inc[0]
+    c0 = cf[0]
+    ta = _f(b0, 'TOTAL_ASSETS') or 0
+    cash = _f(b0, 'MONETARYFUNDS') or 0
+    debt = sum((_f(b0, k) or 0) for k in
+               ('SHORT_LOAN', 'LONG_LOAN', 'BOND_PAYABLE', 'SHORT_BOND_PAYABLE'))
+    op = (_f(b0, 'OTHER_RECE') or 0) + (_f(b0, 'PREPAYMENT') or 0)
+    op_p = ((_f(b1, 'OTHER_RECE') or 0) + (_f(b1, 'PREPAYMENT') or 0)) if b1 else 0
+    ar, arp = _ar(b0), _ar(b1)
+    cip, fa = _f(b0, 'CIP') or 0, _f(b0, 'FIXED_ASSET') or 0
+    cash_p = (_f(b1, 'MONETARYFUNDS') or 0) if b1 else 0
+    np_by = {str(r.get('REPORT_DATE', ''))[:4]: _f(r, 'PARENT_NETPROFIT') for r in inc}
+    rev_by = {str(r.get('REPORT_DATE', ''))[:4]: _f(r, 'TOTAL_OPERATE_INCOME') for r in inc}
+    cost_by = {str(r.get('REPORT_DATE', ''))[:4]: _f(r, 'OPERATE_COST') for r in inc}
+    ii_by = {str(r.get('REPORT_DATE', ''))[:4]: _f(r, 'FE_INTEREST_INCOME') for r in inc}
+    cf_by = {str(r.get('REPORT_DATE', ''))[:4]: r for r in cf}
+    years = sorted(np_by)
+    ly = years[-1] if years else None
+    py = years[-2] if len(years) >= 2 else None
+    np0 = np_by.get(ly) or 0
+    rev0 = rev_by.get(ly) or 0
+    revp = rev_by.get(py) or 0
+    metrics, reasons = {}, []
+
+    def add(sev, txt):
+        reasons.append((sev, txt))
+
+    if ta:
+        opr = op / ta * 100
+        cash_r = cash / ta * 100
+        debt_r = debt / ta * 100
+        metrics.update({'op_ta': round(opr, 2), 'cash_ta': round(cash_r, 2),
+                        'debt_ta': round(debt_r, 2), 'ar_ta': round(ar / ta * 100, 2),
+                        'cip_fa': round(cip / fa * 100, 1) if fa else None})
+        if opr >= 10:
+            add('red', '资金占用：其他应收+预付/总资产 %.1f%%（≥10%%）' % opr)
+        elif opr >= 5:
+            add('yellow', '其他应收+预付/总资产 %.1f%%（5-10%%）' % opr)
+        if op_p and opr >= 2 and (op / op_p - 1) * 100 >= 100:
+            add('yellow', '其他应收+预付同比 +%.0f%%（现值 %.1f%%）' % ((op / op_p - 1) * 100, opr))
+        if cash_r >= 20 and debt_r >= 20:
+            add('yellow', '存贷双高：现金/总资产 %.1f%%，有息负债/总资产 %.1f%%' % (cash_r, debt_r))
+        ii = ii_by.get(ly)
+        if ii is not None and (cash + cash_p) > 0:
+            ir = ii / ((cash + cash_p) / 2) * 100
+            metrics['int_cash'] = round(ir, 2)
+            if ir < 1:
+                add('gray', '利息收入/货币资金 %.2f%%（多为财务公司/受限，需看明细）' % ir)
+        if fa and cip / fa * 100 >= 50:
+            add('gray', '在建工程/固定资产 %.0f%%（行业/扩张期，需看转固进度）' % (cip / fa * 100))
+        if arp and revp and ar:
+            gap = (ar / arp - 1) * 100 - (rev0 / revp - 1) * 100
+            metrics['ar_gap'] = round(gap, 1)
+            if gap >= 20 and ar / ta * 100 >= 5:
+                add('yellow', '应收增速比营收快 %.0f 个百分点（应收/总资产 %.1f%%）' % (gap, ar / ta * 100))
+
+    common = sorted(set(np_by) & set(cf_by))[-3:]
+    if len(common) == 3:
+        ocf3 = sum((_f(cf_by[y], 'NETCASH_OPERATE') or 0) for y in common)
+        np3 = sum((np_by[y] or 0) for y in common)
+        if np3 > 0:
+            ratio = ocf3 / np3
+            metrics['ocf_np3'] = round(ratio, 2)
+            if ratio < 0.4:
+                add('red', '经营现金流/净利 3 年 %.2f（<0.4）' % ratio)
+            elif ratio < 0.7:
+                add('yellow', '经营现金流/净利 3 年 %.2f（0.4-0.7）' % ratio)
+
+    if payout is not None:
+        metrics['payout'] = round(payout, 1)
+        if payout > 150:
+            add('red', '分红超利润：payout %.1f%%（>150%%，靠现金储备）' % payout)
+        elif payout > 100:
+            add('yellow', '分红超利润：payout %.1f%%（单年）' % payout)
+
+    if ly and np0 > 0:
+        ocf0 = _f(cf_by.get(ly), 'NETCASH_OPERATE')
+        capex0 = _f(cf_by.get(ly), 'CONSTRUCT_LONG_ASSET')
+        if ocf0 is not None:
+            fcf = ocf0 - (capex0 or 0)
+            div_total = (payout or 0) / 100.0 * np0
+            debt_delta = None
+            if b3:
+                ta3 = _f(b3, 'TOTAL_ASSETS')
+                d3 = sum((_f(b3, k) or 0) for k in
+                         ('SHORT_LOAN', 'LONG_LOAN', 'BOND_PAYABLE', 'SHORT_BOND_PAYABLE'))
+                if ta3:
+                    debt_delta = (debt / ta * 100) - (d3 / ta3 * 100)
+                    metrics['debt_ta_3y'] = round(d3 / ta3 * 100, 2)
+            metrics['fcf_yi'] = round(fcf / 1e8, 2)
+            metrics['div_yi'] = round(div_total / 1e8, 2)
+            if payout is not None and fcf > 0 and div_total > 0:
+                dfr = div_total / fcf * 100
+                metrics['div_fcf'] = round(dfr, 1)
+                if dfr > 100 and (debt_delta or 0) > 3:
+                    add('yellow', '分红/自由现金流 %.0f%%，且有息负债率上升 %.1fpp（借钱分红）' % (dfr, debt_delta))
+                elif dfr > 120:
+                    add('gray', '分红/自由现金流 %.0f%%（现金储备厚则可持续）' % dfr)
+            elif div_total > 0:
+                strong = debt_delta is not None and debt_delta > 5
+                ddt = ('%+.1fpp' % debt_delta) if debt_delta is not None else '无数据'
+                add('yellow' if strong else 'gray', '自由现金流为负（%.1f 亿）仍分红 %.1f 亿，有息负债率变化 %s'
+                    % (fcf / 1e8, div_total / 1e8, ddt))
+
+    if py and revp and cost_by.get(ly) is not None and cost_by.get(py) is not None:
+        gm0 = (rev0 - cost_by[ly]) / rev0 * 100 if rev0 else 0
+        gm1 = (revp - cost_by[py]) / revp * 100 if revp else 0
+        metrics['gm'] = round(gm0, 1)
+        if abs(gm0 - gm1) >= 5:
+            add('gray', '毛利率同比变化 %+.1fpp（%.1f%% → %.1f%%）' % (gm0 - gm1, gm1, gm0))
+
+    if rev0:
+        sales = _f(c0, 'SALES_SERVICES')
+        if sales is not None:
+            sr = sales / rev0 * 100
+            metrics['sales_ratio'] = round(sr, 1)
+            if sr < 90:
+                add('gray', '收现比 %.0f%%（<90%%，需看收入结构）' % sr)
+
+    if any(s == 'red' for s, _ in reasons):
+        lv = 'red'
+    elif any(s == 'yellow' for s, _ in reasons):
+        lv = 'yellow'
+    else:
+        lv = 'green'
+    return {'metrics': metrics, 'reasons': reasons, 'level': lv}
+
+
+def build_risk(rec, group, fin_block):
+    """把既有七类 + 财务排雷聚合成红/黄/灰/绿，带理由。"""
+    reasons = []
+
+    def add(sev, txt):
+        reasons.append((sev, txt))
+
+    pl = rec.get('pledge') or {}
+    pr = pl.get('ratio')
+    if pr is not None:
+        if pl.get('level') == 'red':
+            add('red', '质押 %.1f%%（红灯）' % pr)
+        elif pl.get('level') == 'warn':
+            add('gray', '质押 %.1f%%（5-15%%，记录）' % pr)
+    gw = rec.get('goodwill') or {}
+    gr = gw.get('ratio')
+    if gr is not None:
+        if gr >= 30:
+            add('red', '商誉/净资产 %.1f%%（≥30%%）' % gr)
+        elif gr >= 20:
+            add('yellow', '商誉/净资产 %.1f%%（20-30%%，要核实）' % gr)
+        elif gr >= 5:
+            add('gray', '商誉/净资产 %.1f%%（5-20%%，记录）' % gr)
+    lf = rec.get('lift') or {}
+    if lf.get('level') == 'red':
+        add('red', lf.get('note') or '解禁红灯')
+    elif lf.get('level') == 'warn':
+        add('gray', lf.get('note') or '解禁关注')
+    for k, label in (('guar', '担保'), ('litig', '诉讼/仲裁'), ('freeze', '冻结/拍卖'), ('base', '既有公告/人工项')):
+        blk = rec.get(k) or {}
+        lv = blk.get('level') or 'ok'
+        note = (blk.get('note') or '').strip()
+        if lv == 'red':
+            add('red', ('%s：red' % label) + ('（%s）' % note if note else ''))
+        elif lv == 'warn':
+            yellow = bool(SEVERE.search(note))
+            if k == 'guar' and '多家子公司资产负债率超过70%' in note:
+                yellow = True
+            if k == 'base' and '股东减持' in note and '股价近12月-' in note:
+                yellow = True
+            add('yellow' if yellow else 'gray',
+                ('%s：warn' % label) + ('（%s）' % note if note else ''))
+    pd = rec.get('pending') or {}
+    if pd.get('n'):
+        add('gray', '新增公告 %d 条待核' % pd['n'])
+    if fin_block:
+        for sev, txt in fin_block.get('reasons') or []:
+            add(sev, txt)
+    order = {'red': 0, 'yellow': 1, 'gray': 2}
+    reasons.sort(key=lambda x: order.get(x[0], 9))
+    if any(s == 'red' for s, _ in reasons):
+        lv = 'red'
+    elif any(s == 'yellow' for s, _ in reasons):
+        lv = 'yellow'
+    elif any(k in group for k in FIN_GROUPS):
+        lv = 'gray'
+    else:
+        lv = 'green'
+    return {'level': lv,
+            'reasons': [{'sev': s, 'text': t} for s, t in reasons[:12]],
+            'top': [t for _, t in reasons[:3]]}
+
+
+def build_portfolio(risk, data):
+    from collections import Counter
+    stocks = data.get('stocks') or []
+    names = {s['code']: s.get('name', s['code']) for s in stocks}
+    counts = {'red': 0, 'yellow': 0, 'gray': 0, 'green': 0}
+    red, yellow = [], []
+    for s in stocks:
+        c = s['code']
+        rl = ((risk.get(c) or {}).get('risk') or {}).get('level')
+        if rl not in counts:
+            continue
+        counts[rl] += 1
+        if rl == 'red':
+            red.append(names[c])
+        elif rl == 'yellow':
+            yellow.append(names[c])
+    dys = sorted([s['dy'] for s in stocks if s.get('dy') is not None])
+    med = dys[len(dys) // 2] if dys else None
+    grp = Counter(s.get('group', '') for s in stocks)
+    top3 = sum(n for _, n in grp.most_common(3))
+    return {'counts': counts, 'red': red, 'yellow': yellow,
+            'median_dy': med,
+            'top3_share': round(top3 / len(stocks) * 100, 1) if stocks else None}
+
+
 # ---------- 主流程 ----------
 def main():
     risk = json.load(io.open(RISK_F, encoding='utf-8'))
@@ -176,6 +440,8 @@ def main():
     known = set(json.load(io.open(KNOWN_F, encoding='utf-8')).get('reviewed') or [])
 
     codes = [s['code'] for s in data['stocks']]
+    gmap = {s['code']: s.get('group', '') for s in data['stocks']}
+    pmap = {s['code']: s.get('payout') for s in data['stocks']}
     errors = []
     for code in codes:
         rec = risk.get(code)
@@ -184,6 +450,9 @@ def main():
         if code in ETF_SKIP:
             rec['level'] = 'ok'
             rec['tags'] = []
+            rec['risk'] = {'level': 'gray',
+                           'reasons': [{'sev': 'gray', 'text': 'ETF 底仓：无个股排雷项'}],
+                           'top': ['ETF 底仓：无个股排雷项']}
             continue
         try:
             pl = refresh_pledge(code)
@@ -208,6 +477,13 @@ def main():
             rec['pending'] = scan_anns(code, known)
         except Exception as e:
             errors.append('%s anns %s' % (code, type(e).__name__))
+        fin = None
+        try:
+            fin = refresh_fin(code, gmap.get(code, ''), pmap.get(code))
+            rec['fund'] = fin
+        except Exception as e:
+            errors.append('%s fin %s' % (code, type(e).__name__))
+        rec['risk'] = build_risk(rec, gmap.get(code, ''), fin)
 
         # 汇总：人工字段(base/guar/litig/freeze) + 自动字段(pledge/goodwill/lift)
         def lv(k):
@@ -238,6 +514,7 @@ def main():
         rec['level'] = new_lv
         rec['tags'] = tags
 
+    risk['_portfolio'] = build_portfolio(risk, data)
     risk['_meta'] = {'refreshed': str(date.today()), 'mode': 'auto+manual',
                      'errors': errors[:20]}
     io.open(RISK_F, 'w', encoding='utf-8').write(
