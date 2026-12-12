@@ -65,6 +65,10 @@ h1{font-size:18px;font-weight:600}
 .fib span{font-variant-numeric:tabular-nums}
 .note{font-size:11px;color:var(--muted);line-height:1.7;margin-top:18px}
 .note b{color:var(--text)}
+details.note summary{cursor:pointer;color:var(--text);font-size:12px;font-weight:600;list-style:none}
+details.note summary::-webkit-details-marker{display:none}
+details.note summary:before{content:'▸ ';color:var(--muted)}
+details.note[open] summary:before{content:'▾ '}
 .warn{margin-top:14px;padding:10px 12px;border-radius:10px;border:1px solid rgba(248,81,73,.35);background:rgba(248,81,73,.07);color:#ffb3ae;font-size:12px;line-height:1.7}
 .empty{color:var(--muted);text-align:center;padding:30px}
 @media(min-width:700px){body{max-width:900px;margin:0 auto}}
@@ -77,6 +81,7 @@ h1{font-size:18px;font-weight:600}
 </header>
 <div class="filters">
   <button data-f="all" class="active">全部</button>
+  <button data-f="risk">排雷红黄</button>
   <button data-f="res">低位共振</button>
   <button data-f="cheap">60日位置偏低</button>
   <button data-f="expensive">60日位置偏高</button>
@@ -85,9 +90,10 @@ h1{font-size:18px;font-weight:600}
 </div>
 <div id="riskbar" class="riskbar"></div>
 <div id="list"></div>
-<div class="note">
+<details class="note">
+  <summary>口径与说明（点开）</summary>
   <b>结论档位（每张卡第一行）：</b>由 排雷 · 年线 · 买点距离 三件事合成，只回答「现在能不能动手」，不预测涨跌。<br>
-  ①<b>排雷</b>🔴有雷 → 「别追」（一票否决）；②<b>分红</b>不可持续 → 「别追」；<br>
+  ①<b>排雷</b>🔴有雷 → 「别追」（一票否决）；🟡要核实 → 先按「观察」，查完公告再按原档位；②<b>分红</b>不可持续 → 「别追」；<br>
   ③<b>年线</b>下方 → 「观察」——只按股息率格子慢接，不按趋势加仓（不管离买点多近）；<br>
   ④<b>年线上方</b>再看买点：已跌破买点 → <b>可买</b>；离买点 10% 以内 → <b>观察</b>；还差 10% 以上 → <b>别追</b>（追高）。<br>
   　例外：已跌破买点、但 60 日位置已经 &gt;80%（短期涨到区间顶部）→ 先归 <b>观察</b>，等回落再动手；ETF 没有财年分红、算不出买点，只标 <b>底仓</b>。<br>
@@ -107,7 +113,7 @@ h1{font-size:18px;font-weight:600}
   <b>🔴有雷</b>＝已发生实质损害；<b>🟡关注</b>＝需知悉但不构成否决；<b>✅通过</b>＝七类均未发现；<b>⚠️未核</b>＝该票还没有排雷记录（不等于通过）。<br>
   <b>四色结论（页顶汇总 + 每张卡徽章）</b>＝七类实查 + 财务排雷（资金占用/现金流/存贷/分红/商誉/质押）聚合：<b>红</b>＝要动作（不买/减半），<b>黄</b>＝要核实（不新增/查公告），<b>灰</b>＝不适用（金融/ETF），<b>绿</b>＝无触发（备注保留）。点徽章看全部理由。<br>
   数据来自公开行情接口，仅供跟踪参考，不构成投资建议。
-</div>
+</details>
 <div class="warn">
   ⚠️ 质押/商誉/解禁每天自动刷新 · 担保/诉讼/冻结/问询为 2026-10-31 人工核查基线，新公告自动提示待核 · 仍未过三道总闸门 · 仍不可直接下单
 </div>
@@ -221,6 +227,10 @@ function verdict(r) {
   if (gap == null) return ['观察', 'v-amber', '缺买点（未核实分红）'];
   if (gap <= 0) {
     if (r.pos60 != null && r.pos60 > 80) return ['观察', 'v-amber', '已在买点下方，但 60 日位置偏高，等回落'];
+    if (rl === 'yellow') {
+      const t = (k.risk && k.risk.top && k.risk.top.length) ? k.risk.top[0].slice(0, 30) : '';
+      return ['观察', 'v-amber', '排雷要核实' + (t ? '：' + t : '') + '，先查公告'];
+    }
     return ['可买', 'v-green', '年线上方，且已跌破买点'];
   }
   if (gap <= 10) return ['观察', 'v-amber', '年线上方，离买点不到 10%，可以等'];
@@ -232,6 +242,10 @@ function render() {
   if (!DATA) { list.innerHTML = '<div class="empty">加载中…</div>'; return; }
   let rows = DATA.stocks.slice();
   if (FILTER === 'res') rows = rows.filter(r => r.res === true);
+  if (FILTER === 'risk') rows = rows.filter(r => {
+    const rl = ((RISK[r.code] || {}).risk || {}).level;
+    return rl === 'red' || rl === 'yellow';
+  });
   if (FILTER === 'below250') rows = rows.filter(r => r.above250 === false);
   if (FILTER === 'cheap') rows = rows.filter(r => r.pos60 != null && r.pos60 < 40);
   if (FILTER === 'expensive') rows = rows.filter(r => r.pos60 != null && r.pos60 > 80);
