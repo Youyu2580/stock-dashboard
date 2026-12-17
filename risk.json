@@ -4068,7 +4068,7 @@
   }
  },
  "_meta": {
-  "refreshed": "2026-12-16",
+  "refreshed": "2026-12-17",
   "mode": "auto+manual",
   "errors": []
  },
@@ -4130,7 +4130,7 @@
    "东阿阿胶",
    "华东医药"
   ],
-  "median_dy": 3.99,
+  "median_dy": 4.0,
   "top3_share": 59.5
  }
 }
