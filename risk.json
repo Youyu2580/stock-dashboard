@@ -1199,12 +1199,12 @@
   "level": "warn",
   "tags": [],
   "goodwill": {
-   "ratio": 2.85,
+   "ratio": 2.44,
    "level": "ok",
-   "date": "2025-12-31",
+   "date": "2026-09-30",
    "yi": 34.95,
    "src": "auto",
-   "note": "商誉 34.95 亿，占净资产 2.85%"
+   "note": "商誉 34.95 亿，占净资产 2.44%"
   },
   "lift": {
    "n": 1,
@@ -1221,33 +1221,14 @@
    "src": "auto"
   },
   "fund": {
-   "metrics": {
-    "op_ta": 0.24,
-    "cash_ta": 12.88,
-    "debt_ta": 19.2,
-    "ar_ta": 4.29,
-    "cip_fa": 5.3,
-    "int_cash": 1.34,
-    "ar_gap": 34.6,
-    "ocf_np3": 2.96,
-    "payout": 36.5,
-    "debt_ta_3y": 26.3,
-    "fcf_yi": 248.48,
-    "div_yi": 46.26,
-    "div_fcf": 18.6,
-    "gm": 18.0,
-    "sales_ratio": 99.1
-   },
-   "reasons": [],
-   "level": "green",
-   "goodwill": {
-    "ratio": 2.85,
-    "level": "ok",
-    "date": "2025-12-31",
-    "yi": 34.95,
-    "src": "auto",
-    "note": "商誉 34.95 亿，占净资产 2.85%"
-   }
+   "metrics": {},
+   "reasons": [
+    [
+     "gray",
+     "财务数据未取到（接口失败）"
+    ]
+   ],
+   "level": "gray"
   },
   "risk": {
    "level": "green",
@@ -1255,10 +1236,15 @@
     {
      "sev": "gray",
      "text": "既有公告/人工项：warn（近12月4条减持公告（董事/高管减持计划及结果））"
+    },
+    {
+     "sev": "gray",
+     "text": "财务数据未取到（接口失败）"
     }
    ],
    "top": [
-    "既有公告/人工项：warn（近12月4条减持公告（董事/高管减持计划及结果））"
+    "既有公告/人工项：warn（近12月4条减持公告（董事/高管减持计划及结果））",
+    "财务数据未取到（接口失败）"
    ]
   }
  },
@@ -3072,7 +3058,7 @@
   "goodwill": {
    "ratio": null,
    "level": "na",
-   "date": "2026-09-30",
+   "date": "2025-12-31",
    "yi": 0.0,
    "src": "auto",
    "note": "最新报表无商誉项（通常为0）"
@@ -3091,26 +3077,38 @@
    "src": "auto"
   },
   "fund": {
-   "metrics": {},
-   "reasons": [
-    [
-     "gray",
-     "财务数据未取到（接口失败）"
-    ]
-   ],
-   "level": "gray"
+   "metrics": {
+    "op_ta": 0.0,
+    "cash_ta": 17.01,
+    "debt_ta": 0.0,
+    "ar_ta": 1.47,
+    "cip_fa": 11.0,
+    "int_cash": 1.52,
+    "ar_gap": 123.8,
+    "ocf_np3": 0.91,
+    "payout": 79.2,
+    "debt_ta_3y": 0.0,
+    "fcf_yi": 583.95,
+    "div_yi": 651.97,
+    "div_fcf": 111.6,
+    "gm": 91.3,
+    "sales_ratio": 106.9
+   },
+   "reasons": [],
+   "level": "green",
+   "goodwill": {
+    "ratio": null,
+    "level": "na",
+    "date": "2025-12-31",
+    "yi": 0.0,
+    "src": "auto",
+    "note": "最新报表无商誉项（通常为0）"
+   }
   },
   "risk": {
    "level": "green",
-   "reasons": [
-    {
-     "sev": "gray",
-     "text": "财务数据未取到（接口失败）"
-    }
-   ],
-   "top": [
-    "财务数据未取到（接口失败）"
-   ]
+   "reasons": [],
+   "top": []
   }
  },
  "000858": {
@@ -3650,12 +3648,12 @@
   "level": "ok",
   "tags": [],
   "goodwill": {
-   "ratio": 0.11,
+   "ratio": 0.25,
    "level": "ok",
-   "date": "2025-12-31",
-   "yi": 0.12,
+   "date": "2026-09-30",
+   "yi": 0.24,
    "src": "auto",
-   "note": "商誉 0.12 亿，占净资产 0.11%"
+   "note": "商誉 0.24 亿，占净资产 0.25%"
   },
   "lift": {
    "n": 1,
@@ -3672,49 +3670,25 @@
    "src": "auto"
   },
   "fund": {
-   "metrics": {
-    "op_ta": 0.11,
-    "cash_ta": 39.36,
-    "debt_ta": 0.0,
-    "ar_ta": 3.38,
-    "cip_fa": 1.1,
-    "int_cash": 1.14,
-    "ar_gap": -47.6,
-    "ocf_np3": 1.6,
-    "payout": 100.2,
-    "debt_ta_3y": 0.0,
-    "fcf_yi": 22.07,
-    "div_yi": 17.42,
-    "div_fcf": 79.0,
-    "gm": 73.5,
-    "sales_ratio": 105.9
-   },
+   "metrics": {},
    "reasons": [
     [
-     "yellow",
-     "分红超利润：payout 100.2%（单年）"
+     "gray",
+     "财务数据未取到（接口失败）"
     ]
    ],
-   "level": "yellow",
-   "goodwill": {
-    "ratio": 0.11,
-    "level": "ok",
-    "date": "2025-12-31",
-    "yi": 0.12,
-    "src": "auto",
-    "note": "商誉 0.12 亿，占净资产 0.11%"
-   }
+   "level": "gray"
   },
   "risk": {
-   "level": "yellow",
+   "level": "green",
    "reasons": [
     {
-     "sev": "yellow",
-     "text": "分红超利润：payout 100.2%（单年）"
+     "sev": "gray",
+     "text": "财务数据未取到（接口失败）"
     }
    ],
    "top": [
-    "分红超利润：payout 100.2%（单年）"
+    "财务数据未取到（接口失败）"
    ]
   }
  },
@@ -3749,9 +3723,7 @@
   },
   "note": "",
   "level": "ok",
-  "tags": [
-   "🔔1条待核"
-  ],
+  "tags": [],
   "goodwill": {
    "ratio": 1.11,
    "level": "ok",
@@ -3770,15 +3742,8 @@
    "note": "未来12个月解禁 1 笔，占总股本 0.00%，市值 0.00 亿，最近 2027-06-07"
   },
   "pending": {
-   "n": 1,
-   "items": [
-    {
-     "date": "2026-12-12",
-     "title": "华润江中:融资担保管理办法(2026年修订)",
-     "art": "AN202612111832627073",
-     "bucket": "guar"
-    }
-   ],
+   "n": 0,
+   "items": [],
    "src": "auto"
   },
   "fund": {
@@ -3820,15 +3785,10 @@
    "reasons": [
     {
      "sev": "gray",
-     "text": "新增公告 1 条待核"
-    },
-    {
-     "sev": "gray",
      "text": "分红/自由现金流 127%（现金储备厚则可持续）"
     }
    ],
    "top": [
-    "新增公告 1 条待核",
     "分红/自由现金流 127%（现金储备厚则可持续）"
    ]
   }
@@ -4103,9 +4063,9 @@
  "_portfolio": {
   "counts": {
    "red": 1,
-   "yellow": 6,
+   "yellow": 5,
    "gray": 12,
-   "green": 23
+   "green": 24
   },
   "red": [
    "五粮液"
@@ -4115,7 +4075,6 @@
    "粤高速A",
    "海尔智家",
    "山西汾酒",
-   "东阿阿胶",
    "华东医药"
   ],
   "median_dy": 3.94,
