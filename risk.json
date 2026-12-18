@@ -3072,7 +3072,7 @@
   "goodwill": {
    "ratio": null,
    "level": "na",
-   "date": "2025-12-31",
+   "date": "2026-09-30",
    "yi": 0.0,
    "src": "auto",
    "note": "最新报表无商誉项（通常为0）"
@@ -3091,38 +3091,26 @@
    "src": "auto"
   },
   "fund": {
-   "metrics": {
-    "op_ta": 0.0,
-    "cash_ta": 17.01,
-    "debt_ta": 0.0,
-    "ar_ta": 1.47,
-    "cip_fa": 11.0,
-    "int_cash": 1.52,
-    "ar_gap": 123.8,
-    "ocf_np3": 0.91,
-    "payout": 79.2,
-    "debt_ta_3y": 0.0,
-    "fcf_yi": 583.95,
-    "div_yi": 651.97,
-    "div_fcf": 111.6,
-    "gm": 91.3,
-    "sales_ratio": 106.9
-   },
-   "reasons": [],
-   "level": "green",
-   "goodwill": {
-    "ratio": null,
-    "level": "na",
-    "date": "2025-12-31",
-    "yi": 0.0,
-    "src": "auto",
-    "note": "最新报表无商誉项（通常为0）"
-   }
+   "metrics": {},
+   "reasons": [
+    [
+     "gray",
+     "财务数据未取到（接口失败）"
+    ]
+   ],
+   "level": "gray"
   },
   "risk": {
    "level": "green",
-   "reasons": [],
-   "top": []
+   "reasons": [
+    {
+     "sev": "gray",
+     "text": "财务数据未取到（接口失败）"
+    }
+   ],
+   "top": [
+    "财务数据未取到（接口失败）"
+   ]
   }
  },
  "000858": {
@@ -4068,7 +4056,7 @@
   }
  },
  "_meta": {
-  "refreshed": "2026-12-17",
+  "refreshed": "2026-12-18",
   "mode": "auto+manual",
   "errors": []
  },
@@ -4130,7 +4118,7 @@
    "东阿阿胶",
    "华东医药"
   ],
-  "median_dy": 4.0,
+  "median_dy": 3.94,
   "top3_share": 59.5
  }
 }
